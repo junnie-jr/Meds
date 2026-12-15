@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+- Android app with native alarms: fires when the app is closed or the phone is locked, rings on the alarm volume, opens over the lock screen, repeats reminders, and survives restarts.
+- Setup card and test alarm inside the Android app.
+- GitHub Actions workflow that builds the APK and attaches it to the release.
+
 ## 1.0.0
 - First release.
 - Search the FDA Philippines drug list (34,627 products) by generic or brand name, shown as a sortable table.

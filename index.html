@@ -65,13 +65,48 @@ const expTxt=e=>{if(!e)return"—";const p=e.split("-");return p[2]+" "+MONTHS[p
 const $=s=>document.querySelector(s);
 let S={meds:[],logs:[],custom:[]};
 try{const x=localStorage.getItem("gt1");if(x)S=Object.assign(S,JSON.parse(x))}catch(e){}
-const save=()=>{try{localStorage.setItem("gt1",JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem("gt1",JSON.stringify(S))}catch(e){}syncAlarms()};
 const fmt=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 const tm=t=>new Date(t).toLocaleTimeString([],{hour:"numeric",minute:"2-digit"});
 const ivTxt=m=>m%60===0?"every "+m/60+" hr":m<60?"every "+m+" min":"every "+Math.floor(m/60)+" hr "+m%60+" min";
 const dk=t=>{const d=new Date(t);return d.getFullYear()+"-"+d.getMonth()+"-"+d.getDate()};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
+/* Android app bridge: only active inside the native app */
+const NA=window.Capacitor&&Capacitor.isNativePlatform&&Capacitor.isNativePlatform()?Capacitor.Plugins.MedAlarm:null;
+let syncT;
+function syncAlarms(){
+  if(!NA)return;
+  clearTimeout(syncT);
+  syncT=setTimeout(()=>{
+    const list=[];
+    S.meds.forEach(m=>{
+      const base=(m.id%100000000)*10;
+      [0,3,6,10,15].forEach((mins,k)=>{
+        const at=m.next+mins*60000;
+        if(at>Date.now()-1000)list.push({id:base+k,at,title:"Time for "+m.g,body:(m.meal?"Take with a meal. ":"")+"Open the app to confirm."});
+      });
+    });
+    NA.replaceAll({alarms:list}).catch(()=>{});
+  },300);
+}
+function nativeSetup(el){
+  if(!NA)return;
+  NA.status().then(st=>{
+    if($("#meds").hidden||el.querySelector("#ns"))return;
+    const need=[];
+    if(!st.notifications)need.push(["notif","Allow notifications"]);
+    if(!st.fullScreen)need.push(["fs","Allow alarms over the lock screen"]);
+    if(!st.battery)need.push(["bat","Turn off battery limits for this app"]);
+    let h='<div class="c" id="ns"><b>Phone alarms</b><div class="mu" style="margin:4px 0 8px">'+(need.length?'Finish these so alarms can wake your phone:':'Alarms are ready.')+'</div>';
+    need.forEach(n=>h+='<button class="b g" data-n="'+n[0]+'" style="width:100%;margin-bottom:6px">'+n[1]+'</button>');
+    h+='<button class="b g" id="tst" style="width:100%">Test alarm in 10 seconds</button></div>';
+    el.insertAdjacentHTML("afterbegin",h);
+    el.querySelectorAll("[data-n]").forEach(b=>b.onclick=()=>{const k=b.dataset.n;if(k==="notif")NA.requestNotifications().then(drawMeds);else NA.openSettings({type:k})});
+    $("#tst").onclick=()=>{NA.schedule({id:1,at:Date.now()+10000,title:"Test alarm",body:"Alarms are working."});$("#tst").textContent="Test set. Lock your phone now."};
+  }).catch(()=>{});
+}
+document.addEventListener("visibilitychange",()=>{if(!document.hidden&&NA){NA.dismissAll();if(!$("#meds").hidden)drawMeds()}});
 /* tabs */
 document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>{
   document.querySelectorAll("#nav button").forEach(x=>x.classList.toggle("on",x===b));
@@ -90,7 +125,7 @@ function drawMeds(){
     h+='<div class="c"><b>'+esc(m.g)+'</b>'+(m.b?' <span class="mu">('+esc(m.b)+')</span>':'')+(m.d?'<br><span class="mu">'+esc(m.d)+'</span>':'')+'<br><span class="tag">'+ivTxt(m.iv)+'</span> '+(m.meal?'<span class="tag">take with a meal</span>':'')+'<div style="margin:8px 0">Next dose: <b>'+fmt(m.next)+'</b></div><div class="r"><button class="b g" data-take="'+m.id+'">Took it now</button><button class="b g" data-del="'+m.id+'">Remove</button></div></div>';
   });
   el.innerHTML=h;
-  const np=$("#np");if(np)np.onclick=()=>{try{Notification.requestPermission().then(drawMeds)}catch(e){}};
+  nativeSetup(el);const np=$("#np");if(np)np.onclick=()=>{try{Notification.requestPermission().then(drawMeds)}catch(e){}};
   el.querySelectorAll("[data-take]").forEach(b=>b.onclick=()=>{const m=S.meds.find(x=>x.id==b.dataset.take);if(m){taken(m);drawMeds()}});
   el.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{if(b.dataset.c!=="1"){b.dataset.c="1";b.textContent="Tap again to confirm";return}S.meds=S.meds.filter(x=>x.id!=b.dataset.del);save();drawMeds()});
 }
@@ -193,7 +228,7 @@ function ring(){
 }
 function stopRing(){clearInterval(beep);beep=null;try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}}
 function showAlarm(m){
-  cur=m;ring();
+  cur=m;ring();NA&&(NA.dismissAll(),setTimeout(()=>NA.dismissAll(),3000));
   try{if("Notification"in window&&Notification.permission==="granted")new Notification("Time for "+m.g,{body:m.meal?"Take with a meal.":"Open Gamot Tracker to confirm.",requireInteraction:true})}catch(e){}
   m.meal?stageMeal():stageTake();
   $("#ov").style.display="flex";
@@ -217,8 +252,8 @@ setInterval(()=>{
   const m=S.meds.find(x=>x.next<=Date.now());
   if(m)showAlarm(m);
 },1000);
-drawMeds();
+drawMeds();syncAlarms();
 </script>
-<script>if("serviceWorker"in navigator&&location.protocol.indexOf("http")===0)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
+<script>if("serviceWorker"in navigator&&location.protocol.indexOf("http")===0&&!window.Capacitor)addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}))</script>
 </body>
 </html>

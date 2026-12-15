@@ -1,0 +1,17 @@
+{
+  "name": "meds",
+  "version": "1.1.0",
+  "private": true,
+  "description": "Have you taken your meds? Android app wrapper (Capacitor).",
+  "scripts": {
+    "www": "node native/prepare-www.js",
+    "android": "npm run www && npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.0.0",
+    "@capacitor/core": "^7.0.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.0.0"
+  }
+}

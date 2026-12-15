@@ -1,6 +1,6 @@
 # Have you taken your meds?
 
-Version 1.0.0 · Live app: https://junnie-jr.github.io/Meds/
+Version 1.1.0 · Live app: https://junnie-jr.github.io/Meds/
 
 A medicine reminder and tracker built around the FDA Philippines drug list (34,627 products).
 It runs entirely in the browser. Nothing is sent to a server, and your data stays on your device.
@@ -55,3 +55,40 @@ Commit the changed `index.html`, and bump `CACHE` in `sw.js` (for example `meds-
 - The "take with a meal" setting is general guidance matched by generic name, not an official rule. Follow your doctor's or the label's instructions.
 - Drug data comes from the FDA Philippines product list. Check the FDA's terms before redistributing it.
 - This app is not medical advice.
+
+## Android app (alarms when the phone is locked)
+The same app is also packaged as an Android app using Capacitor, with native alarms:
+- A real alarm-clock alarm is scheduled for every dose, so it fires when the app is closed and the phone is locked.
+- The alarm sounds on the alarm volume, vibrates, and opens the app over the lock screen.
+- If you do not confirm, reminders repeat after 3, 6, 10 and 15 minutes.
+- Alarms are restored after the phone restarts.
+
+### Get the APK from GitHub (no Android Studio needed)
+1. Upload all files to the repository, including the `.github/workflows/android.yml` file.
+2. Create a release with a new tag, for example `v1.1.0`. This starts the build.
+3. Open the **Actions** tab and wait for "Build Android APK" to finish (about 5 to 10 minutes).
+4. The file `Meds-1.1.0.apk` is attached to the release. You can also run the workflow by hand from the Actions tab and download the APK from the run's Artifacts.
+
+### Install on your phone
+1. Open the release page on your phone and download `Meds-1.1.0.apk`.
+2. Open the file and allow "Install unknown apps" for your browser when asked.
+3. Open the app and follow the "Phone alarms" card: allow notifications, allow alarms over the lock screen, and turn off battery limits.
+4. Tap "Test alarm in 10 seconds", then lock your phone to check it rings.
+
+The Android app keeps its own data. To move records from the web version, use Backup in the web app and Restore in the Android app.
+
+### Build on your own computer
+Needs Node 22 and Android Studio (with JDK 21).
+```
+npm install
+npm run www
+npx cap add android
+python3 native/apply_native.py
+npx cap sync android
+npx cap open android
+```
+In Android Studio choose **Build, Build APK(s)**.
+
+### Notes
+- The APK is a debug build signed with a debug key. It is fine for personal use. Publishing on Google Play needs a signed release build and Google's review of the alarm permissions.
+- Some phones (Samsung, Xiaomi, Oppo, Huawei and others) also have their own battery manager. Set the app to "Unrestricted" or "Never sleeping" there.

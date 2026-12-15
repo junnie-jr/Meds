@@ -1,0 +1,119 @@
+package com.junniejr.meds;
+
+import android.Manifest;
+import android.app.AlarmManager;
+import android.app.NotificationManager;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Build;
+import android.os.PowerManager;
+import android.provider.Settings;
+import androidx.core.app.NotificationManagerCompat;
+import com.getcapacitor.JSArray;
+import com.getcapacitor.JSObject;
+import com.getcapacitor.PermissionState;
+import com.getcapacitor.Plugin;
+import com.getcapacitor.PluginCall;
+import com.getcapacitor.PluginMethod;
+import com.getcapacitor.annotation.CapacitorPlugin;
+import com.getcapacitor.annotation.Permission;
+import com.getcapacitor.annotation.PermissionCallback;
+import org.json.JSONObject;
+
+@CapacitorPlugin(
+    name = "MedAlarm",
+    permissions = {@Permission(strings = {Manifest.permission.POST_NOTIFICATIONS}, alias = "notifications")})
+public class MedAlarmPlugin extends Plugin {
+
+  /** Replace every scheduled alarm with the given list: {alarms:[{id, at, title, body}]}. */
+  @PluginMethod
+  public void replaceAll(PluginCall call) {
+    Context c = getContext();
+    AlarmStore.cancelAll(c);
+    JSArray arr = call.getArray("alarms");
+    if (arr != null) {
+      for (int i = 0; i < arr.length(); i++) {
+        try {
+          JSONObject o = arr.getJSONObject(i);
+          AlarmStore.add(c, o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"));
+        } catch (Exception ignored) {
+        }
+      }
+    }
+    call.resolve();
+  }
+
+  /** Add one alarm without touching the others. */
+  @PluginMethod
+  public void schedule(PluginCall call) {
+    Integer id = call.getInt("id");
+    Long at = call.getLong("at");
+    if (id == null || at == null) {
+      call.reject("id and at are required");
+      return;
+    }
+    AlarmStore.add(getContext(), id, at, call.getString("title", ""), call.getString("body", ""));
+    call.resolve();
+  }
+
+  /** Stop and clear alarm notifications that are showing now. */
+  @PluginMethod
+  public void dismissAll(PluginCall call) {
+    NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+    nm.cancelAll();
+    call.resolve();
+  }
+
+  @PluginMethod
+  public void status(PluginCall call) {
+    Context c = getContext();
+    JSObject r = new JSObject();
+    r.put("notifications", NotificationManagerCompat.from(c).areNotificationsEnabled());
+    NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+    r.put("fullScreen", Build.VERSION.SDK_INT < 34 || nm.canUseFullScreenIntent());
+    PowerManager pm = (PowerManager) c.getSystemService(Context.POWER_SERVICE);
+    r.put("battery", pm.isIgnoringBatteryOptimizations(c.getPackageName()));
+    AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
+    r.put("exact", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
+    call.resolve(r);
+  }
+
+  @PluginMethod
+  public void requestNotifications(PluginCall call) {
+    if (Build.VERSION.SDK_INT >= 33 && getPermissionState("notifications") != PermissionState.GRANTED) {
+      requestPermissionForAlias("notifications", call, "notifCallback");
+    } else {
+      call.resolve();
+    }
+  }
+
+  @PermissionCallback
+  private void notifCallback(PluginCall call) {
+    call.resolve();
+  }
+
+  /** type: "fs" (full-screen alarms) or "bat" (battery optimization). Anything else opens app settings. */
+  @PluginMethod
+  public void openSettings(PluginCall call) {
+    String type = call.getString("type", "");
+    Uri pkg = Uri.parse("package:" + getContext().getPackageName());
+    Intent i;
+    if (type.equals("fs") && Build.VERSION.SDK_INT >= 34) {
+      i = new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, pkg);
+    } else if (type.equals("bat")) {
+      i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, pkg);
+    } else {
+      i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+    }
+    i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    try {
+      getContext().startActivity(i);
+    } catch (Exception e) {
+      Intent f = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg);
+      f.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+      getContext().startActivity(f);
+    }
+    call.resolve();
+  }
+}
