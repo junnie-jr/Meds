@@ -1,5 +1,7 @@
 # Have you taken your meds?
 
+Version 1.0.0 · Live app: https://junnie-jr.github.io/Meds/
+
 A medicine reminder and tracker built around the FDA Philippines drug list (34,627 products).
 It runs entirely in the browser. Nothing is sent to a server, and your data stays on your device.
 
@@ -22,10 +24,10 @@ It runs entirely in the browser. Nothing is sent to a server, and your data stay
 | `tools/update_data.py` | Refreshes the drug list from a newer FDA CSV |
 
 ## Publish on GitHub Pages
-1. Sign in at github.com and choose **New repository**. Name it, for example, `meds-tracker`, set it to **Public**, and create it.
+1. Sign in at github.com and choose **New repository**. Name it, for example, `Meds`, set it to **Public**, and create it.
 2. Choose **Add file, Upload files**, drag in everything from this folder (including the `icons` and `tools` folders and `.nojekyll`), and select **Commit changes**.
 3. Open **Settings, Pages**. Under **Build and deployment**, set Source to **Deploy from a branch**, Branch to `main` and folder `/ (root)`, then **Save**.
-4. Wait one or two minutes. Your app will be at `https://YOUR-USERNAME.github.io/meds-tracker/`.
+4. Wait one or two minutes. Your app will be at `https://junnie-jr.github.io/Meds/`.
 
 Using git instead:
 ```
@@ -33,7 +35,7 @@ git init
 git add .
 git commit -m "Initial version"
 git branch -M main
-git remote add origin https://github.com/YOUR-USERNAME/meds-tracker.git
+git remote add origin https://github.com/junnie-jr/Meds.git
 git push -u origin main
 ```
 
