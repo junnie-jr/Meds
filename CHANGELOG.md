@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.2.0
+- Android alarm rebuilt as a ringing service: loops the Cat Alert tone on the alarm volume, vibrates, wakes the phone, shows over the lock screen, and keeps ringing until you respond.
+- Opening the app no longer silences the alarm. The alarm screen now has to be answered.
+- New Care tab for routines such as medicated shampoo, with weekly rotating days and no consecutive-day uses.
+- Routine uses are logged in Records.
+- Web version uses the same alert tone.
+- Workflow can attach the APK to a release from a manual run.
+
 ## 1.1.0
 - Android app with native alarms: fires when the app is closed or the phone is locked, rings on the alarm volume, opens over the lock screen, repeats reminders, and survives restarts.
 - Setup card and test alarm inside the Android app.

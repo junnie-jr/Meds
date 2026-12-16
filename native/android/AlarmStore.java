@@ -27,7 +27,7 @@ public class AlarmStore {
     prefs(c).edit().putString("list", a.toString()).apply();
   }
 
-  static synchronized void add(Context c, int id, long at, String title, String body) {
+  static synchronized void add(Context c, int id, long at, String title, String body, String tag) {
     try {
       JSONArray out = new JSONArray();
       JSONArray cur = all(c);
@@ -40,11 +40,12 @@ public class AlarmStore {
       n.put("at", at);
       n.put("title", title);
       n.put("body", body);
+      n.put("tag", tag);
       out.put(n);
       write(c, out);
     } catch (Exception ignored) {
     }
-    schedule(c, id, at, title, body);
+    schedule(c, id, at, title, body, tag);
   }
 
   static synchronized void remove(Context c, int id) {
@@ -78,7 +79,7 @@ public class AlarmStore {
       try {
         JSONObject o = cur.getJSONObject(i);
         if (o.getLong("at") > now) {
-          schedule(c, o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"));
+          schedule(c, o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"), o.optString("tag"));
         }
       } catch (Exception ignored) {
       }
@@ -95,12 +96,13 @@ public class AlarmStore {
     }
   }
 
-  private static void schedule(Context c, int id, long at, String title, String body) {
+  private static void schedule(Context c, int id, long at, String title, String body, String tag) {
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     Intent i = new Intent(c, AlarmReceiver.class);
     i.putExtra("id", id);
     i.putExtra("title", title);
     i.putExtra("body", body);
+    i.putExtra("tag", tag);
     PendingIntent pi = PendingIntent.getBroadcast(c, id, i,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     PendingIntent show = PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),

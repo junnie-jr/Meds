@@ -13,24 +13,42 @@ import android.net.Uri;
 import android.os.Build;
 import androidx.core.app.NotificationCompat;
 
-/** Fires when a dose is due: posts a loud, full-screen alarm notification. */
+/** Fires when an alarm is due and starts the alarm service (sound, vibration, lock-screen alert). */
 public class AlarmReceiver extends BroadcastReceiver {
-  static final String CHANNEL = "med_alarm_v1";
+  static final String FALLBACK_CHANNEL = "med_alarm_v2";
 
   @Override
   public void onReceive(Context ctx, Intent in) {
     int id = in.getIntExtra("id", 0);
     String title = in.getStringExtra("title");
     String body = in.getStringExtra("body");
+    String tag = in.getStringExtra("tag");
     AlarmStore.remove(ctx, id);
 
+    Intent s = new Intent(ctx, AlarmService.class);
+    s.putExtra("id", id);
+    s.putExtra("title", title);
+    s.putExtra("body", body);
+    s.putExtra("tag", tag);
+    try {
+      if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(s);
+      else ctx.startService(s);
+    } catch (Exception e) {
+      postFallback(ctx, id, title, body);
+    }
+  }
+
+  /** Used only if the alarm service cannot start: a loud, repeating notification with the same tone. */
+  static void postFallback(Context ctx, int id, String title, String body) {
     NotificationManager nm = (NotificationManager) ctx.getSystemService(Context.NOTIFICATION_SERVICE);
-    Uri sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
+    int res = ctx.getResources().getIdentifier("cat_alert", "raw", ctx.getPackageName());
+    Uri sound = res != 0
+        ? Uri.parse("android.resource://" + ctx.getPackageName() + "/" + res)
+        : RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM);
     long[] vib = new long[] {0, 600, 300, 600, 300, 600};
 
     if (Build.VERSION.SDK_INT >= 26) {
-      NotificationChannel ch = new NotificationChannel(CHANNEL, "Medicine alarms", NotificationManager.IMPORTANCE_HIGH);
-      ch.setDescription("Rings when it is time to take a medicine");
+      NotificationChannel ch = new NotificationChannel(FALLBACK_CHANNEL, "Medicine alarms (backup)", NotificationManager.IMPORTANCE_HIGH);
       ch.setSound(sound, new AudioAttributes.Builder()
           .setUsage(AudioAttributes.USAGE_ALARM)
           .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -46,9 +64,9 @@ public class AlarmReceiver extends BroadcastReceiver {
     PendingIntent pi = PendingIntent.getActivity(ctx, id, open,
         PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-    Notification n = new NotificationCompat.Builder(ctx, CHANNEL)
+    Notification n = new NotificationCompat.Builder(ctx, FALLBACK_CHANNEL)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
-        .setContentTitle(title == null ? "Time for your medicine" : title)
+        .setContentTitle(title == null ? "Reminder" : title)
         .setContentText(body == null ? "" : body)
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setCategory(NotificationCompat.CATEGORY_ALARM)
@@ -59,7 +77,7 @@ public class AlarmReceiver extends BroadcastReceiver {
         .setContentIntent(pi)
         .setAutoCancel(true)
         .build();
-    n.flags |= Notification.FLAG_INSISTENT; // keep sounding until it is opened or dismissed
+    n.flags |= Notification.FLAG_INSISTENT;
     nm.notify(id, n);
   }
 }

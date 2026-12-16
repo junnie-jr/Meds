@@ -36,7 +36,7 @@ public class MedAlarmPlugin extends Plugin {
       for (int i = 0; i < arr.length(); i++) {
         try {
           JSONObject o = arr.getJSONObject(i);
-          AlarmStore.add(c, o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"));
+          AlarmStore.add(c, o.getInt("id"), o.getLong("at"), o.optString("title"), o.optString("body"), o.optString("tag"));
         } catch (Exception ignored) {
         }
       }
@@ -53,16 +53,29 @@ public class MedAlarmPlugin extends Plugin {
       call.reject("id and at are required");
       return;
     }
-    AlarmStore.add(getContext(), id, at, call.getString("title", ""), call.getString("body", ""));
+    AlarmStore.add(getContext(), id, at, call.getString("title", ""), call.getString("body", ""), call.getString("tag", ""));
     call.resolve();
   }
 
-  /** Stop and clear alarm notifications that are showing now. */
+  /** Stop the ringing alarm (sound, vibration) and clear alarm notifications. */
   @PluginMethod
   public void dismissAll(PluginCall call) {
-    NotificationManager nm = (NotificationManager) getContext().getSystemService(Context.NOTIFICATION_SERVICE);
+    Context c = getContext();
+    c.stopService(new Intent(c, AlarmService.class));
+    NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
     nm.cancelAll();
     call.resolve();
+  }
+
+  /** Is an alarm ringing right now, and which one? */
+  @PluginMethod
+  public void ringing(PluginCall call) {
+    JSObject r = new JSObject();
+    r.put("ringing", AlarmService.on);
+    r.put("tag", AlarmService.curTag);
+    r.put("title", AlarmService.curTitle);
+    r.put("body", AlarmService.curBody);
+    call.resolve(r);
   }
 
   @PluginMethod

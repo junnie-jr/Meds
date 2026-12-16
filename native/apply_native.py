@@ -10,6 +10,11 @@ os.makedirs(PKG_DIR, exist_ok=True)
 for f in os.listdir("native/android"):
     shutil.copy(os.path.join("native/android", f), os.path.join(PKG_DIR, f))
 
+RAW_DIR = "android/app/src/main/res/raw"
+os.makedirs(RAW_DIR, exist_ok=True)
+for f in os.listdir("native/res/raw"):
+    shutil.copy(os.path.join("native/res/raw", f), os.path.join(RAW_DIR, f))
+
 m = open(MANIFEST, encoding="utf-8").read()
 if "MedAlarm" not in m:
     perms = """    <!-- MedAlarm -->
@@ -20,9 +25,12 @@ if "MedAlarm" not in m:
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 """
-    recv = """        <receiver android:name="com.junniejr.meds.AlarmReceiver" android:exported="false" />
+    recv = """        <service android:name="com.junniejr.meds.AlarmService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <receiver android:name="com.junniejr.meds.AlarmReceiver" android:exported="false" />
         <receiver android:name="com.junniejr.meds.BootReceiver" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />

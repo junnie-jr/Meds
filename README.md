@@ -1,6 +1,6 @@
 # Have you taken your meds?
 
-Version 1.1.0 · Live app: https://junnie-jr.github.io/Meds/
+Version 1.2.0 · Live app: https://junnie-jr.github.io/Meds/
 
 A medicine reminder and tracker built around the FDA Philippines drug list (34,627 products).
 It runs entirely in the browser. Nothing is sent to a server, and your data stays on your device.
@@ -11,6 +11,7 @@ It runs entirely in the browser. Nothing is sent to a server, and your data stay
 - Alarm with sound, vibration and a notification. Medicines that need a meal ask "Have you eaten?" and postpone 30 minutes if not.
 - Next dose is calculated from the time you actually took the medicine.
 - Calendar of doses taken, plus backup and restore as a JSON file.
+- **Care tab:** reminders for routines such as medicated shampoo, with days that rotate each week so you never use it two days in a row.
 - Installable on a phone and works offline.
 
 ## Files
@@ -59,7 +60,8 @@ Commit the changed `index.html`, and bump `CACHE` in `sw.js` (for example `meds-
 ## Android app (alarms when the phone is locked)
 The same app is also packaged as an Android app using Capacitor, with native alarms:
 - A real alarm-clock alarm is scheduled for every dose, so it fires when the app is closed and the phone is locked.
-- The alarm sounds on the alarm volume, vibrates, and opens the app over the lock screen.
+- The alarm plays the `cat_alert.mp3` tone in a loop on the alarm volume, vibrates, wakes the phone, and opens the app over the lock screen. It keeps ringing until you respond, tap Stop on the notification, or 5 minutes pass.
+- Replace `native/res/raw/cat_alert.mp3` (and `cat_alert.mp3` for the web version) to change the tone.
 - If you do not confirm, reminders repeat after 3, 6, 10 and 15 minutes.
 - Alarms are restored after the phone restarts.
 
@@ -92,3 +94,9 @@ In Android Studio choose **Build, Build APK(s)**.
 ### Notes
 - The APK is a debug build signed with a debug key. It is fine for personal use. Publishing on Google Play needs a signed release build and Google's review of the alarm permissions.
 - Some phones (Samsung, Xiaomi, Oppo, Huawei and others) also have their own battery manager. Set the app to "Unrestricted" or "Never sleeping" there.
+
+## Care tab (routines such as medicated shampoo)
+1. Open **Care** and fill in the name (for example "Ketoconazole shampoo"), an optional note, the days for the first week, and the reminder time.
+2. Choose **Shift one day later each week** to rotate. Mon and Wed this week becomes Tue and Thu next week, then Wed and Fri, and so on.
+3. Two uses are never on consecutive days, including across weeks. When a shifted day would touch another use (for example Sunday then Monday), it moves one day later.
+4. You can choose 1 to 3 days a week. Each reminder rings like a medicine alarm. Choose Done to log it in Records, Remind me in 30 minutes, or Skip.
