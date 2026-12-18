@@ -22,13 +22,18 @@ import android.os.Vibrator;
 import androidx.core.app.NotificationCompat;
 
 /**
- * Rings like a native alarm clock: loops the alarm tone on the alarm volume, vibrates,
- * holds the CPU awake and shows a full-screen alert, until it is stopped from the app,
- * from the "Stop" button, or after 5 minutes.
+ * Rings like a native alarm clock.
+ * 1. Wakes the screen and shows the alarm notification straight away.
+ * 2. Gives 5 short vibrations as advance notice (time to silence it quietly).
+ * 3. Then loops the alarm tone on the alarm volume with continuous vibration.
+ * It stops from the app, from the "Stop alarm" button, or after 5 minutes.
  */
 public class AlarmService extends Service {
   static final String CHANNEL = "med_ring_v1";
   static final int NOTIF_ID = 4242;
+  // 5 short pulses: 300 ms on, 500 ms off. Total 3.5 s, then the sound starts at 4 s.
+  static final long[] PRE_ALERT = new long[] {0, 300, 500, 300, 500, 300, 500, 300, 500, 300};
+  static final long PRE_ALERT_MS = 4000L;
   static volatile boolean on = false;
   static volatile String curTag = "";
   static volatile String curTitle = "";
@@ -37,11 +42,19 @@ public class AlarmService extends Service {
   private MediaPlayer player;
   private Vibrator vibrator;
   private PowerManager.WakeLock wake;
+  private PowerManager.WakeLock screenWake;
   private final Handler handler = new Handler(Looper.getMainLooper());
   private final Runnable timeout = new Runnable() {
     @Override
     public void run() {
       stopSelf();
+    }
+  };
+  private final Runnable ringNow = new Runnable() {
+    @Override
+    public void run() {
+      startSound();
+      vibrate(new long[] {0, 800, 500, 800, 500}, 0);
     }
   };
 
@@ -79,10 +92,19 @@ public class AlarmService extends Service {
 
     on = true;
     acquireWake();
-    startSound();
-    startVibration();
+    wakeScreen();
+
+    // Restart cleanly if another alarm arrives while one is already ringing.
+    handler.removeCallbacks(ringNow);
+    stopSound();
+    cancelVibration();
+
+    // Advance notice: 5 short vibrations, then the sound.
+    vibrate(PRE_ALERT, -1);
+    handler.postDelayed(ringNow, PRE_ALERT_MS);
+
     handler.removeCallbacks(timeout);
-    handler.postDelayed(timeout, 5 * 60 * 1000L);
+    handler.postDelayed(timeout, 5 * 60 * 1000L + PRE_ALERT_MS);
     return START_NOT_STICKY;
   }
 
@@ -108,14 +130,15 @@ public class AlarmService extends Service {
     return new NotificationCompat.Builder(this, CHANNEL)
         .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
         .setContentTitle(title.isEmpty() ? "Alarm" : title)
-        .setContentText(body)
+        .setContentText(body.isEmpty() ? "Tap to open, or stop the alarm." : body)
         .setPriority(NotificationCompat.PRIORITY_MAX)
         .setCategory(NotificationCompat.CATEGORY_ALARM)
         .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+        .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
         .setOngoing(true)
         .setFullScreenIntent(pi, true)
         .setContentIntent(pi)
-        .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop", sp)
+        .addAction(android.R.drawable.ic_menu_close_clear_cancel, "Stop alarm", sp)
         .build();
   }
 
@@ -126,6 +149,22 @@ public class AlarmService extends Service {
         wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "meds:alarm");
       }
       if (!wake.isHeld()) wake.acquire(6 * 60 * 1000L);
+    } catch (Exception ignored) {
+    }
+  }
+
+  /** Turns the screen on (even when locked) so the notification is seen. */
+  @SuppressWarnings("deprecation")
+  private void wakeScreen() {
+    try {
+      PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
+      if (screenWake == null) {
+        screenWake = pm.newWakeLock(
+            PowerManager.SCREEN_BRIGHT_WAKE_LOCK | PowerManager.ACQUIRE_CAUSES_WAKEUP | PowerManager.ON_AFTER_RELEASE,
+            "meds:screen");
+      }
+      if (screenWake.isHeld()) screenWake.release();
+      screenWake.acquire(30 * 1000L);
     } catch (Exception ignored) {
     }
   }
@@ -166,20 +205,26 @@ public class AlarmService extends Service {
     }
   }
 
-  private void startVibration() {
+  private void vibrate(long[] pattern, int repeat) {
     try {
       vibrator = (Vibrator) getSystemService(Context.VIBRATOR_SERVICE);
       if (vibrator == null || !vibrator.hasVibrator()) return;
-      long[] pattern = new long[] {0, 800, 500, 800, 500};
       if (Build.VERSION.SDK_INT >= 26) {
-        vibrator.vibrate(VibrationEffect.createWaveform(pattern, 0),
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern, repeat),
             new AudioAttributes.Builder()
                 .setUsage(AudioAttributes.USAGE_ALARM)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
                 .build());
       } else {
-        vibrator.vibrate(pattern, 0);
+        vibrator.vibrate(pattern, repeat);
       }
+    } catch (Exception ignored) {
+    }
+  }
+
+  private void cancelVibration() {
+    try {
+      if (vibrator != null) vibrator.cancel();
     } catch (Exception ignored) {
     }
   }
@@ -187,13 +232,15 @@ public class AlarmService extends Service {
   @Override
   public void onDestroy() {
     handler.removeCallbacks(timeout);
+    handler.removeCallbacks(ringNow);
     stopSound();
+    cancelVibration();
     try {
-      if (vibrator != null) vibrator.cancel();
+      if (wake != null && wake.isHeld()) wake.release();
     } catch (Exception ignored) {
     }
     try {
-      if (wake != null && wake.isHeld()) wake.release();
+      if (screenWake != null && screenWake.isHeld()) screenWake.release();
     } catch (Exception ignored) {
     }
     on = false;

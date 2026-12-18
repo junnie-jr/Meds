@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.1
+- Alarm turns the screen on, even when locked, and shows the notification immediately with a Stop alarm button.
+- Every alarm now starts with 5 short vibrations, about 4 seconds before the sound, so it can be silenced quietly. This is always on.
+- Web version uses the same vibration notice before the tone.
+- Backup fixed in the Android app: the file is now really saved to the Downloads folder, and the message tells you the file name. Previously it reported success without saving.
+
 ## 1.2.0
 - Android alarm rebuilt as a ringing service: loops the Cat Alert tone on the alarm volume, vibrates, wakes the phone, shows over the lock screen, and keeps ringing until you respond.
 - Opening the app no longer silences the alarm. The alarm screen now has to be answered.

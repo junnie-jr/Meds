@@ -3,11 +3,15 @@ package com.junniejr.meds;
 import android.Manifest;
 import android.app.AlarmManager;
 import android.app.NotificationManager;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Environment;
 import android.os.PowerManager;
+import android.provider.MediaStore;
 import android.provider.Settings;
 import androidx.core.app.NotificationManagerCompat;
 import com.getcapacitor.JSArray;
@@ -19,6 +23,11 @@ import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import org.json.JSONObject;
 
 @CapacitorPlugin(
@@ -90,6 +99,46 @@ public class MedAlarmPlugin extends Plugin {
     AlarmManager am = (AlarmManager) c.getSystemService(Context.ALARM_SERVICE);
     r.put("exact", Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms());
     call.resolve(r);
+  }
+
+  /** Saves a text file (the backup) into the phone's Downloads folder. */
+  @PluginMethod
+  public void saveFile(PluginCall call) {
+    String name = call.getString("filename", "meds-backup.json");
+    String data = call.getString("data", "");
+    Context c = getContext();
+    try {
+      byte[] bytes = data.getBytes(StandardCharsets.UTF_8);
+      String where;
+      if (Build.VERSION.SDK_INT >= 29) {
+        ContentResolver r = c.getContentResolver();
+        ContentValues v = new ContentValues();
+        v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+        v.put(MediaStore.MediaColumns.MIME_TYPE, "application/json");
+        v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
+        Uri uri = r.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
+        if (uri == null) throw new IOException("could not create the file");
+        try (OutputStream os = r.openOutputStream(uri)) {
+          if (os == null) throw new IOException("could not open the file");
+          os.write(bytes);
+        }
+        where = "Downloads/" + name;
+      } else {
+        File dir = c.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
+        if (dir == null) throw new IOException("no storage available");
+        if (!dir.exists()) dir.mkdirs();
+        File f = new File(dir, name);
+        try (FileOutputStream os = new FileOutputStream(f)) {
+          os.write(bytes);
+        }
+        where = f.getAbsolutePath();
+      }
+      JSObject res = new JSObject();
+      res.put("where", where);
+      call.resolve(res);
+    } catch (Exception e) {
+      call.reject("Could not save: " + e.getMessage());
+    }
   }
 
   @PluginMethod

@@ -224,8 +224,18 @@ function drawRec(){
 }
 
 function backupUI(el){
-  el.insertAdjacentHTML("beforeend",'<h2>Backup</h2><div class="c"><div class="mu">Save a copy of your medicines, schedules and records. Restoring replaces what is on this device.</div><button class="b g" id="bx" style="margin-top:8px;width:100%">Save backup file</button><label for="br">Restore from a backup file</label><input id="br" type="file" accept=".json,application/json"><div id="bm" class="mu" style="margin-top:6px"></div></div>');
-  $("#bx").onclick=async()=>{const m=$("#bm");try{const fn="meds-backup-"+new Date().toISOString().slice(0,10)+".json",d=window.claude?await claude.use("downloads"):null;if(d)await d.save({filename:fn,data:JSON.stringify(S)});else if(window.claude){m.textContent="Saving files is not available in this view.";return}else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}m.textContent="Backup saved."}catch(e){m.textContent="Backup was not saved."}};
+  el.insertAdjacentHTML("beforeend",'<h2>Backup</h2><div class="c"><div class="mu">Save a copy of your medicines, schedules and records. Restoring replaces what is on this device.</div><button class="b g" id="bx" style="margin-top:8px;width:100%">Save backup file</button><label for="br">Restore from a backup file</label><input id="br" type="file"><div id="bm" class="mu" style="margin-top:6px"></div></div>');
+  $("#bx").onclick=async()=>{
+    const m=$("#bm"),dt=new Date(),p2=n=>String(n).padStart(2,"0");
+    const fn="meds-backup-"+dt.getFullYear()+"-"+p2(dt.getMonth()+1)+"-"+p2(dt.getDate())+"-"+p2(dt.getHours())+p2(dt.getMinutes())+".json";
+    try{
+      if(NA){await NA.saveFile({filename:fn,data:JSON.stringify(S)});m.textContent="Saved to your Downloads folder as "+fn+".";return}
+      const d=window.claude?await claude.use("downloads"):null;
+      if(d){await d.save({filename:fn,data:JSON.stringify(S)});m.textContent="Backup saved."}
+      else if(window.claude){m.textContent="Saving files is not available in this view."}
+      else{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:"application/json"}));a.download=fn;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);m.textContent="Backup downloaded as "+fn+". Check your Downloads folder."}
+    }catch(e){m.textContent="Backup was not saved"+(e&&e.message?": "+e.message:".")}
+  };
   $("#br").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const m=$("#bm");try{const o=JSON.parse(r.result);if(!Array.isArray(o.meds)||!Array.isArray(o.logs))throw 0;S={meds:o.meds,logs:o.logs,custom:Array.isArray(o.custom)?o.custom:[],care:Array.isArray(o.care)?o.care:[]};save();m.textContent="Restored "+S.logs.length+" records and "+S.meds.length+" medicines.";setTimeout(drawRec,1500)}catch(x){m.textContent="That file is not a valid backup."}};r.readAsText(f)};
 }
 /*care-core*/
@@ -321,15 +331,17 @@ let ac=null,beep=null,cur=null,vib=null;
 function unlock(){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();if(ac.state==="suspended")ac.resume()}catch(e){}}
 document.addEventListener("click",unlock);document.addEventListener("touchstart",unlock);
 const tone=new Audio("cat_alert.mp3");tone.loop=true;
+let pre=null;
 function ring(){
   if(NA)return; // the Android app rings natively, even when locked
   stopRing();
-  const buzz=()=>{try{navigator.vibrate&&navigator.vibrate([300,150,300])}catch(e){}};
-  try{tone.currentTime=0;tone.play().catch(()=>{})}catch(e){}
-  buzz();beep=setInterval(buzz,1500);
+  const buzz=()=>{try{navigator.vibrate&&navigator.vibrate([800,500,800,500])}catch(e){}};
+  // Advance notice: 5 short vibrations, then the sound.
+  try{navigator.vibrate&&navigator.vibrate([300,500,300,500,300,500,300,500,300])}catch(e){}
+  pre=setTimeout(()=>{try{tone.currentTime=0;tone.play().catch(()=>{})}catch(e){}buzz();beep=setInterval(buzz,2600)},4000);
 }
 function stopRing(){
-  clearInterval(beep);beep=null;
+  clearTimeout(pre);pre=null;clearInterval(beep);beep=null;
   try{tone.pause()}catch(e){}
   try{navigator.vibrate&&navigator.vibrate(0)}catch(e){}
   if(NA)NA.dismissAll();
