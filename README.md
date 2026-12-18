@@ -1,6 +1,6 @@
 # Have you taken your meds?
 
-Version 1.2.1 · Live app: https://junnie-jr.github.io/Meds/
+Version 1.2.2 · Live app: https://junnie-jr.github.io/Meds/
 
 A medicine reminder and tracker built around the FDA Philippines drug list (34,627 products).
 It runs entirely in the browser. Nothing is sent to a server, and your data stays on your device.
@@ -92,6 +92,7 @@ npx cap open android
 In Android Studio choose **Build, Build APK(s)**.
 
 ### Notes
+- Every build is signed with the same key (`native/debug.keystore`), so a new APK installs over the previous one and keeps your data. Because that key is in the repository, it is only suitable for a personal app. Do not publish this app on Google Play with it.
 - The APK is a debug build signed with a debug key. It is fine for personal use. Publishing on Google Play needs a signed release build and Google's review of the alarm permissions.
 - Some phones (Samsung, Xiaomi, Oppo, Huawei and others) also have their own battery manager. Set the app to "Unrestricted" or "Never sleeping" there.
 

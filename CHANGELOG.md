@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.2.2
+- All builds are now signed with the same key, so updates install over the previous version and keep your data. (Moving from an older build needs one uninstall, because older builds used a different key each time.)
+
 ## 1.2.1
 - Alarm turns the screen on, even when locked, and shows the notification immediately with a Stop alarm button.
 - Every alarm now starts with 5 short vibrations, about 4 seconds before the sound, so it can be silenced quietly. This is always on.
